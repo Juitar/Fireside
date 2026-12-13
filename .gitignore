@@ -1,3 +1,8 @@
 .work/
 dist/
 *.zip
+.vs/
+bin/
+obj/
+*.user
+*.suo

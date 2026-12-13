@@ -49,6 +49,10 @@ Mulligan.exe 是单文件 Windows 桌面程序，界面已内嵌。运行需要 
 
 ## 从源码构建
 
+在项目根目录直接打开 `Mulligan.sln`。主程序位于 `Mulligan.csproj`，源码在 `src`，测试项目位于 `tests\Checks.csproj`。在 Visual Studio 中以 Mulligan 为启动项目，按 F5 调试。Debug 和 Release 分别输出到 `bin\Debug` 和 `bin\Release`。测试项目不需要联网即可运行默认检查。
+
+使用 Visual Studio 2022 或 MSBuild 17 构建时优先使用 .NET Framework 4.8 目标包。本机仅安装运行时和 Build Tools 时，项目会回退到系统的 64 位 WPF 程序集。
+
 Windows 64 位，使用 .NET Framework 4.8 系列自带的 C# 编译器和 WPF。项目根目录运行 `powershell -NoProfile -File .\build.ps1`，生成 dist\Mulligan.exe，并运行不需要联网的模拟测试。
 
 开发机集成检查可执行 `.\.work\Checks.exe --ui`，要求 HDT 当前牌表已被索引收录、有对牧师统计以及过往的 Power_old.log。此命令会使用真实接口或有效缓存，回放历史日志，在屏幕外检查 WPF 窗口并生成本地预览。加上 --online 可强制刷新索引和对牧师统计。

@@ -1,0 +1,22 @@
+<Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" />
+  <Import Project="..\Mulligan.props" />
+  <PropertyGroup>
+    <ProjectGuid>{312903B5-185C-42B7-94AB-4518ED25E955}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Checks</AssemblyName>
+    <RootNamespace>Checks</RootNamespace>
+    <StartupObject>Checks</StartupObject>
+    <StartWorkingDirectory>$(MSBuildProjectDirectory)\..</StartWorkingDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mulligan.csproj">
+      <Project>{CDF4389C-AFC0-4CE1-BE33-B1C74948129F}</Project>
+      <Name>Mulligan</Name>
+    </ProjectReference>
+    <Compile Include="Checks.cs" />
+    <Compile Include="TailChecks.cs" />
+    <Compile Include="VisualChecks.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>
