@@ -42,16 +42,18 @@ class Checks {
     [STAThread] static void Main(string[] args) {
         Console.OutputEncoding=Encoding.UTF8;
         ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
-        Synthetic(); TailChecks.Run();
+        Synthetic(); TailChecks.Run(); MatchingChecks.Run();
         if(args.Length==0) return;
+        if(args.Contains("--switch")) { MatchingChecks.SwitchDeck(); return; }
         var t=new Tracker(); t.LoadCards(); var deck=t.Current();
         Console.WriteLine("HDT {0} cards, {1} / {2}",t.Dbf.Count,deck.Name,deck.Size);
         var repo=new Repository(".work/cache");
         bool online=args.Contains("--online");
         Entry[] pool=online ? repo.Pool(true) : repo.Pool(false);
+        if(args.Contains("--history")) { MatchingChecks.History(t,pool,args.Contains("--fetch")); return; }
         var entry=Entry.Find(pool,deck);
-        Expect(entry!=null,"No exact match");
-        Console.WriteLine("Pool {0}, exact {1} {2} {3}",pool.Length,entry.deck_id,entry.rank,entry.format);
+        Expect(entry!=null,"No reference deck");
+        Console.WriteLine("Pool {0}, reference {1} {2} {3}",pool.Length,entry.deck_id,entry.rank,entry.format);
         var stats=online ? repo.Fetch(entry,"PRIEST",true) : repo.Fetch(entry,"PRIEST",false);
         Expect(stats.Valid(entry,"PRIEST") && !stats.Valid(entry,"MAGE"),"matchup validation");
         Console.WriteLine("{0} games, {1} rows",stats.games,stats.rows.Length);
@@ -71,7 +73,7 @@ class Checks {
                     if(fit==1) Console.WriteLine(h.Opponent+" "+string.Join(" ",h.Ids.Select(x=>t.Name(x))));
                     if(h.Opponent=="PRIEST" && h.Ids.Length==3) {
                         if(!rendered) { VisualChecks.Render(t,deck,entry,stats,h); rendered=true; } foreach(var id in h.Ids) {
-                            var row=stats.Get(id);
+                            var row=entry.StatFor(stats,id,t.Dbf[id]); if(row==null)continue;
                             Console.WriteLine("{0} {1} {2} {3}",t.Name(id),row.keep_percentage,row.opening_hand_winrate,row.Advice(stats));
                         }
                     }

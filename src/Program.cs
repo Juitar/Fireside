@@ -32,7 +32,7 @@ internal class Program {
 
 internal class Controller {
     public readonly Window Window=Program.ReadWindow();
-    readonly Tracker tracker=new Tracker();
+    readonly Tracker tracker;
     readonly LogTail log=new LogTail();
     readonly Overlay overlay=new Overlay();
     readonly DispatcherTimer timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(220)};
@@ -50,12 +50,16 @@ internal class Controller {
     DateTime expire,previewUntil,nextConfig,nextRefresh;
     string target="any", notice="";
     int generation, request;
-    bool loading,ready,previewing,dirty=true;
+    bool initializing,ready,previewing,dirty=true;
+    string detection="", resolvedFormat;
+    long selectionStamp;
+    Hand resolvedHand;
     long stamp;
     string SelectedClass { get { return opponent.SelectedItem==null ? "any" : ((KeyValuePair<string,string>)opponent.SelectedItem).Key; } }
     T Get<T>(string name) where T:class { return (T)Window.FindName(name); }
     void Text(string name,string value) { Get<TextBlock>(name).Text=value; }
-    public Controller(string dataDir=null) {
+    public Controller(string dataDir=null,string trackerRoot=null) {
+        tracker=new Tracker(trackerRoot);
         string home=dataDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MulliganCompanion");
         repo=new Repository(Path.Combine(home,"cache")); settings=Path.Combine(home,"layout.txt");
         opponent=Get<ComboBox>("Opponent"); enabled=Get<CheckBox>("Enabled");
@@ -94,38 +98,64 @@ internal class Controller {
         };
     }
     async void Reload(bool force) {
-        if(loading) return;
-        loading=true; refresh.IsEnabled=false; nextRefresh=DateTime.UtcNow.AddHours(6);
+        if(initializing) return;
+        int v=generation;
         try {
-            if(!ready) { await Task.Run(()=>tracker.LoadCards()); ready=true; }
-            long now=tracker.Stamp;
-            var found=tracker.Current();
-            stamp=now;
-            if(!force && deck!=null && found!=null && found.Key==deck.Key) return;
-            deck=found; entry=null; overall=current=null; generation++; request++; dirty=true;
+            if(!ready) {
+                initializing=true; refresh.IsEnabled=false;
+                await Task.Run(()=>tracker.LoadCards());
+                ready=true; initializing=false;
+            }
+            stamp=tracker.Stamp;
+            selectionStamp=tracker.SelectionStamp;
+            var hand=seen;
+            var found=tracker.Resolve(hand,out detection);
+            string format=hand==null?null:hand.Format;
+            if(!force && resolvedHand==hand && resolvedFormat==format && deck!=null &&
+                found!=null && found.Key==deck.Key && found.Name==deck.Name) return;
+            resolvedHand=hand; resolvedFormat=format;
+            v=++generation; request++;
+            refresh.IsEnabled=false;
+            nextRefresh=DateTime.UtcNow.AddHours(6);
+            deck=found; entry=null; overall=current=null; dirty=true;
             notice=""; previewing=false;
-            Text("TitleDeck",deck==null?"未选择套牌":deck.Name+"  ·  "+Classes.Label(deck.Class));
-            Text("Details",deck==null?"请在 HDT 中选中用于对战的套牌。":"正在匹配 "+deck.Size+" 张卡牌…");
-            Render(deck==null?"等待读取 HDT 当前套牌":"正在匹配 HSReplay 套牌…");
-            if(deck==null) return;
-            Entry[] pool=await Task.Run(()=>repo.Pool(force));
-            entry=Entry.Find(pool,deck);
-            if(entry==null) {
-                Text("Details","公开索引中没有完全相同的牌表");
-                Render("暂时没有这套牌的统计。切换 HDT 套牌后将自动重新匹配。");
+            if(overlay.IsVisible) overlay.Hide();
+            Text("TitleDeck",deck==null?(hand==null?"未选择套牌":"正在识别本局套牌"):deck.Name+"  ·  "+Classes.Label(deck.Class));
+            if(deck==null) {
+                Text("Details",hand==null?"请在 HDT 中选中用于对战的套牌。":detection);
+                Render(hand==null?"等待 HDT 当前套牌":"本局暂不显示留牌建议");
                 return;
             }
-            Text("Details",(entry.format=="standard"?"标准":"狂野")+"   ·   "+deck.Size+" / "+deck.Size+" 张匹配   ·   "+entry.RankName+"   ·   近 30 天");
+            Text("Details",detection+"  ·  正在匹配 "+deck.Size+" 张卡牌…");
+            Render("正在匹配 HSReplay 套牌…");
+            var pool=await Task.Run(()=>repo.Pool(force));
+            if(v!=generation) return;
+            entry=Entry.Find(pool,deck,format);
+            if(entry==null) {
+                Text("Details","未找到有共同卡牌的同职业牌表");
+                Render("当前统计索引没有可供参考的牌表。");
+                return;
+            }
+            string mode=entry.format=="standard"?"标准":"狂野";
+            Text("Details",mode+"  ·  "+entry.MatchLabel(deck)+"  ·  "+entry.RankName+"  ·  近 30 天"+
+                (entry.Matches(deck)?"":"\n参考套牌  "+(entry.archetype_name??entry.deck_id)));
             var picked=entry;
-            overall=await Task.Run(()=>repo.Fetch(picked,"any",force));
-            Select(seen!=null ? seen.Opponent : SelectedClass,force);
+            var data=await Task.Run(()=>repo.Fetch(picked,"any",force));
+            if(v!=generation) return;
+            overall=data;
+            Select(hand!=null ? hand.Opponent : SelectedClass,force);
         } catch(Exception ex) {
+            if(v!=generation) return;
+            v=++generation;
             if(!ready) { tracker.Dbf.Clear(); tracker.Names.Clear(); }
-            stamp=tracker.Stamp; generation++; request++; current=overall=null; entry=null; deck=null; previewing=false; dirty=true;
-            nextRefresh=DateTime.UtcNow.AddMinutes(2);
+            request++; current=overall=null; entry=null; deck=null; previewing=false; dirty=true;
+            if(overlay.IsVisible) overlay.Hide();
+            nextRefresh=DateTime.UtcNow.AddSeconds(seen==null?60:3);
             string reason=ex is WebException?"统计服务暂时无法访问，请稍后刷新。":ex.GetBaseException().Message;
             Text("Details","未能读取数据"); Render(reason);
-        } finally { loading=false; refresh.IsEnabled=true; }
+        } finally {
+            if(v==generation) { initializing=false; refresh.IsEnabled=true; }
+        }
     }
     async void Select(string key,bool force) {
         target=key ?? "any"; notice=""; request++; dirty=true;
@@ -147,7 +177,17 @@ internal class Controller {
         }
         dirty=true; Render("");
     }
-    DisplayRow Display(string id) { return new DisplayRow(tracker.Name(id),current==null?null:current.Get(id),current,deck); }
+    Row ReferenceRow(string id) {
+        int dbf;
+        return entry!=null && tracker.Dbf.TryGetValue(id,out dbf) ? entry.StatFor(current,id,dbf) : null;
+    }
+    DisplayRow Display(string id) {
+        var item=new DisplayRow(tracker.Name(id),ReferenceRow(id),current,deck);
+        item.Id=id;
+        if(item.Tip=="暂无数据" && entry!=null && !entry.deck_list.Any(c=>c[0]==tracker.Dbf[id]))
+            item.Tip="参考牌表无此牌";
+        return item;
+    }
     string Scope() {
         if(current==null) return "无统计";
         string scope=current.opponent_class=="any"?"全职业":"对"+Classes.Label(current.opponent_class);
@@ -164,14 +204,15 @@ internal class Controller {
         Text("Heading",has?Scope():"单卡统计");
         Text("Sample",has?current.games.ToString("N0")+" 局   ·   胜率 "+Row.Pct(current.base_winrate):"");
         Text("Footer","HSReplay 经 Koloda 提供  ·  先后手合计  ·  本地规则建议"+(has?"  ·  数据日期 "+current.DateLabel+" UTC":""));
-        rows.ItemsSource=has ? deck.Ids.OrderByDescending(x=>{var r=current.Get(x);return r==null?null:r.keep_percentage;}).Select(Display).ToArray() : null;
+        rows.ItemsSource=has ? deck.Ids.OrderByDescending(x=>{var r=ReferenceRow(x);return r==null?null:r.keep_percentage;}).Select(Display).ToArray() : null;
         dirty=true;
     }
     void Tick() {
         var now=DateTime.UtcNow;
         if(now>=nextConfig) {
             nextConfig=now.AddSeconds(1);
-            if(!loading && (now>=nextRefresh || (ready && tracker.Stamp!=stamp))) Reload(now>=nextRefresh);
+            if(!initializing && (now>=nextRefresh || (ready && (tracker.Stamp!=stamp ||
+                (seen!=null && tracker.SelectionStamp!=selectionStamp))))) Reload(now>=nextRefresh);
         }
         if(!ready || tracker.LogDir==null) return;
         try { log.Poll(tracker.LogDir); }
@@ -181,13 +222,13 @@ internal class Controller {
         if(h!=seen) {
             seen=h; dirty=true; previewing=false;
             expire=now.AddSeconds(75);
-            Select(h==null?SelectedClass:h.Opponent,false);
+            Reload(false);
         }
         bool active=seen!=null && now<expire;
         opponent.IsEnabled=overall!=null && !active;
         if(active && SelectedClass!=seen.Opponent) opponent.SelectedValue=seen.Opponent;
         preview.IsEnabled=current!=null && !active;
-        Text("Monitor",active ? (deck!=null && deck.Fits(seen) ? "换牌中  ·  对阵"+Classes.Label(seen.Opponent)+"  ·  "+(seen.Ids.Length==3?"先手":"后手") : "套牌与起手不符，已暂停提示") :
+        Text("Monitor",active ? (deck!=null && deck.Fits(seen) ? detection+"  ·  对阵"+Classes.Label(seen.Opponent)+"  ·  "+(seen.Ids.Length==3?"先手":"后手") : detection) :
            !Directory.Exists(tracker.LogDir)?"找不到游戏日志目录，请检查 HDT 设置":!log.Live?"等待炉石传说启动  ·  正在跟随 HDT":"正在监听对局  ·  等待换牌");
         PaintOverlay();
     }
@@ -206,7 +247,8 @@ internal class Controller {
                 var all=rows.ItemsSource.Cast<DisplayRow>().ToArray();
                 items=Overlay.Samples(all,handSize.SelectedIndex==1?4:3);
             } else items=seen.Ids.Select(Display).ToArray();
-            string label=(previewing?"预览  ·  ":"")+Scope()+"  ·  "+entry.RankName+"  ·  "+current.games.ToString("N0")+" 局";
+            string label=(previewing?"预览  ·  ":"")+(entry.Matches(deck)?"":entry.MatchLabel(deck)+"  ·  ")+
+                Scope()+"  ·  "+deck.Name+"  ·  "+entry.RankName+"  ·  "+current.games.ToString("N0")+" 局";
             overlay.Populate(items,label,gap.Value,(HudStyle)style.SelectedIndex,previewing); dirty=false;
         }
         overlay.Place(bounds,height.Value);

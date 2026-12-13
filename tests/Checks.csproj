@@ -15,6 +15,7 @@
       <Name>Mulligan</Name>
     </ProjectReference>
     <Compile Include="Checks.cs" />
+    <Compile Include="MatchingChecks.cs" />
     <Compile Include="TailChecks.cs" />
     <Compile Include="VisualChecks.cs" />
   </ItemGroup>

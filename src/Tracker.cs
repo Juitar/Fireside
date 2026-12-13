@@ -9,17 +9,28 @@ using System.Text.RegularExpressions;
 
 namespace Mulligan {
 internal class Deck {
-    public string Name, Class, Key;
+    public string Name, Class, Key, HsId, ListKey;
+    public Dictionary<string,int> Copies = new Dictionary<string,int>();
     public Dictionary<int,int> Cards = new Dictionary<int,int>();
     public HashSet<string> Ids = new HashSet<string>();
     public int Size { get { return Cards.Values.Sum(); } }
     public bool Fits(Hand h) {
-        return h != null && h.Class == Class && h.Ids.All(Ids.Contains);
+        if(h==null || h.Class!=Class || h.Ids==null || h.Ids.Length==0) return false;
+        foreach(var group in h.Ids.GroupBy(x=>x)) {
+            int available;
+            if(!Copies.TryGetValue(group.Key,out available) || group.Count()>available) return false;
+        }
+        return true;
     }
 }
 
 internal class Tracker {
-    public readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HearthstoneDeckTracker");
+    public readonly string Root;
+    public Tracker(string root=null) {
+        Root=root ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"HearthstoneDeckTracker");
+    }
+    string SelectionLog { get { return Path.Combine(Root,"Logs","hdt_log.txt"); } }
+    public long SelectionStamp { get { return File.GetLastWriteTimeUtc(SelectionLog).Ticks; } }
     public string LogDir;
     public Dictionary<string,int> Dbf = new Dictionary<string,int>();
     public Dictionary<string,string> Names = new Dictionary<string,string>();
@@ -58,31 +69,109 @@ internal class Tracker {
         return version==null ? "" : string.Join(".",new[]{"Major","Minor","Build","Revision"}.Select(k=>(string)version.Element(k) ?? "0"));
     }
     public Deck Current() {
+        string reason;
+        return Resolve(null,out reason);
+    }
+    public Deck Resolve(Hand hand,out string reason) {
         var cfg=Read("config.xml");
         LogDir=Path.Combine((string)cfg.Element("HearthstoneDirectory") ?? "", "Logs");
+        var items=Read("PlayerDecks.xml").Elements("Deck");
         string key=(string)cfg.Element("ActiveDeckIdString");
-        var deck=Read("PlayerDecks.xml").Elements("Deck").FirstOrDefault(x=>(string)x.Element("DeckId")==key);
-        if(deck==null) return null;
-        var result=new Deck { Name=(string)deck.Element("Name"), Class=((string)deck.Element("Class") ?? "").ToUpperInvariant() };
+        if(hand==null) {
+            reason="HDT 当前选择";
+            return ParseDeck(items.FirstOrDefault(x=>(string)x.Element("DeckId")==key));
+        }
+        if(!hand.Constructed) { reason="本局不属于标准或狂野构筑"; return null; }
+        string hint=RecentSelection(hand);
+        var decks=items.Where(x=>string.Equals((string)x.Element("Class"),hand.Class,StringComparison.OrdinalIgnoreCase))
+            .Select(ParseDeck).Where(x=>x!=null);
+        return Identify(decks,hand,hint,key,out reason);
+    }
+    internal static Deck Identify(IEnumerable<Deck> decks,Hand hand,string hint,string activeKey,out string reason) {
+        var fits=decks.Where(x=>x.Fits(hand)).ToList();
+        if(!string.IsNullOrEmpty(hint)) {
+            // If a fresh, explicit id is unknown, wait for HDT to finish updating PlayerDecks.xml.
+            fits=fits.Where(x=>x.HsId==hint).ToList();
+            reason="本局套牌 ID 已核对";
+            if(fits.Count==0) { reason="本局套牌 ID 与本地牌表不符，等待 HDT 同步"; return null; }
+        } else {
+            reason="按职业和起手牌识别";
+            if(fits.Count==0) { reason="本地没有符合本局职业和起手牌的套牌"; return null; }
+        }
+        if(fits.Select(x=>x.ListKey).Distinct().Count()>1) {
+            reason="多套牌符合起手，等待本局套牌 ID";
+            return null;
+        }
+        return fits.FirstOrDefault(x=>x.Key.StartsWith(activeKey+"/",StringComparison.Ordinal)) ?? fits[0];
+    }
+    string RecentSelection(Hand hand) {
+        if(!hand.StartTime.HasValue || !File.Exists(SelectionLog)) return null;
+        try {
+            var modified=File.GetLastWriteTime(SelectionLog);
+            if(modified<DateTime.Now.AddMinutes(-4)) return null;
+            using(var file=Shared(SelectionLog)) {
+                file.Position=Math.Max(0,file.Length-192*1024);
+                using(var reader=new StreamReader(file,Encoding.UTF8)) return SelectionAt(reader,hand.StartTime.Value);
+            }
+        } catch(IOException) { return null; } catch(UnauthorizedAccessException) { return null; }
+    }
+    static readonly Regex SelectedId=new Regex(@"AutoSelectDeckById >> Trying to select deck for id=(\d+)",RegexOptions.Compiled);
+    internal static string SelectionAt(TextReader reader,TimeSpan start) {
+        string pending=null,confirmed=null,line;
+        while((line=reader.ReadLine())!=null) {
+            bool game=line.Contains("HandleGameStart >> --- Game start ---");
+            bool end=line.Contains("HandleGameEnd >>");
+            if(!game && !end && !line.Contains("AutoSelectDeckById >> Trying")) continue;
+            TimeSpan clock;
+            if(line.Length<9 || !TimeSpan.TryParse(line.Substring(0,8),out clock)) continue;
+            double delta=(clock-start).TotalSeconds;
+            if(delta>43200) delta-=86400;
+            if(delta< -43200) delta+=86400;
+            if(delta< -120 || delta>8) continue;
+            if(game) {
+                if(Math.Abs(delta)<=8) confirmed=pending;
+                pending=null;
+            } else if(end) pending=null;
+            else {
+                var match=SelectedId.Match(line);
+                pending=match.Success && match.Groups[1].Value!="0"?match.Groups[1].Value:null;
+            }
+        }
+        return confirmed ?? pending;
+    }
+    internal Deck ParseDeck(XElement deck) {
+        if(deck==null || new[]{"Archived","IsArenaDeck","IsDungeonDeck","IsDuelsDeck"}.Any(k=>(string)deck.Element(k)=="true")) return null;
+        string key=(string)deck.Element("DeckId");
+        var result=new Deck { Name=(string)deck.Element("Name"), HsId=(string)deck.Element("HsId"),
+            Class=((string)deck.Element("Class") ?? "").ToUpperInvariant() };
         string ver=VersionOf(deck.Element("SelectedVersion"));
         if(ver!="" && ver!=VersionOf(deck.Element("Version"))) {
-            var old=deck.Elements("DeckHistory").Elements("Deck").FirstOrDefault(x=>VersionOf(x.Element("Version"))==ver);
-            if(old==null) return null;
-            deck=old;
+            deck=deck.Elements("DeckHistory").Elements("Deck").FirstOrDefault(x=>VersionOf(x.Element("Version"))==ver);
+            if(deck==null) return null;
         }
         foreach(var card in deck.Elements("Cards").Elements("Card")) {
-            string id=(string)card.Element("Id"); int dbf;
-            if(!Dbf.TryGetValue(id,out dbf)) throw new InvalidDataException("HDT 卡牌库中缺少 "+id);
+            string id=(string)card.Element("Id"); int dbf,n;
+            if(string.IsNullOrEmpty(id) || !Dbf.TryGetValue(id,out dbf) ||
+                !int.TryParse((string)card.Element("Count"),out n) || n<1 || n>100) return null;
             result.Ids.Add(id);
-            result.Cards[dbf]=(int)card.Element("Count");
+            result.Copies[id]=n;
+            result.Cards[dbf]=n;
         }
-        result.Key=key+"/"+ver+"/"+string.Join(",",result.Cards.OrderBy(x=>x.Key).Select(x=>x.Key+"x"+x.Value));
+        result.ListKey=string.Join(",",result.Cards.OrderBy(x=>x.Key).Select(x=>x.Key+"x"+x.Value));
+        result.Key=key+"/"+ver+"/"+result.ListKey;
         return result.Size>0 ? result : null;
     }
 }
 
 internal class Hand {
-    public string Class, Opponent;
+    public string Class, Opponent, Format, GameType;
+    public TimeSpan? StartTime;
+    public bool Constructed {
+        get {
+            return (Format==null || Format=="standard" || Format=="wild") &&
+                (GameType==null || GameType=="GT_RANKED" || GameType=="GT_CASUAL" || GameType=="GT_FRIENDLY" || GameType=="GT_VS_AI");
+        }
+    }
     public string[] Ids;
 }
 
@@ -92,21 +181,33 @@ internal class GameReader {
     static readonly Regex Choice = new Regex(@"Entities\[(\d+)\]=\[.*? id=(\d+) .*?cardId=(\w*) player=(\d+)", RegexOptions.Compiled);
     static readonly Regex Tags = new Regex(@"^tag=(CONTROLLER|CARDTYPE|CLASS) value=(\w+)", RegexOptions.Compiled);
     Dictionary<string,string> cards=new Dictionary<string,string>(), heroes=new Dictionary<string,string>();
-    string controller, heroClass, owner;
+    string controller, heroClass, owner, format, gameType;
+    TimeSpan? startTime;
     bool hero, reading, active;
     List<string> offer=new List<string>();
     int count;
     public Hand Current;
     public int Starts;
     public void Clear() {
-        Current=null; active=false; cards.Clear(); heroes.Clear(); reading=false;
+        Current=null; active=false; format=gameType=null; startTime=null; cards.Clear(); heroes.Clear(); reading=false;
         count=0; offer.Clear(); owner=controller=heroClass=null; hero=false;
     }
     public void Feed(string line) {
-        if(line.Contains("GameState.DebugPrintPower() - CREATE_GAME")) { Clear(); active=true; Starts++; return; }
+        if(line.Contains("GameState.DebugPrintPower() - CREATE_GAME")) {
+            Clear(); active=true; Starts++;
+            TimeSpan clock;
+            if(line.Length>=10 && TimeSpan.TryParse(line.Substring(2,8),out clock)) startTime=clock;
+            return;
+        }
         if(!active) return;
         if((line.Contains("GameState.SendChoices()") && line.Contains("ChoiceType=MULLIGAN")) ||
            line.Contains("tag=STEP value=MAIN_") || line.Contains("tag=STATE value=COMPLETE")) { Clear(); return; }
+        if(line.Contains("GameState.DebugPrintGame() - FormatType=FT_")) {
+            format=line.Substring(line.LastIndexOf('=')+4).Trim().ToLowerInvariant(); return;
+        }
+        if(line.Contains("GameState.DebugPrintGame() - GameType=")) {
+            gameType=line.Substring(line.LastIndexOf('=')+1).Trim(); return;
+        }
         if(Current!=null) return;
         int sep=line.IndexOf("GameState.DebugPrintPower() - ",StringComparison.Ordinal);
         if(sep>=0) {
@@ -147,7 +248,7 @@ internal class GameReader {
         if(!heroes.ContainsKey(owner) || !heroes.ContainsKey(other)) return;
         var ids=offer.Where(x=>x!="GAME_005" && !x.Contains("COIN")).ToArray();
         if((ids.Length==3 || ids.Length==4) && ids.All(x=>x.Length>0))
-            Current=new Hand { Class=heroes[owner], Opponent=heroes[other], Ids=ids };
+            Current=new Hand { Class=heroes[owner], Opponent=heroes[other], Ids=ids, Format=format, GameType=gameType, StartTime=startTime };
     }
 }
 

@@ -21,14 +21,42 @@ internal class Entry {
     public string RankName {
         get { switch(rank) { case "legend": return "传说"; case "diamond_4to1": return "钻石 4–1"; case "diamond": return "钻石"; default:return "青铜–黄金"; } }
     }
-    public bool Matches(Deck d) {
-        if(d==null || player_class!=d.Class || deck_list==null || deck_list.Length!=d.Cards.Count) return false;
-        return deck_list.All(x=>x!=null && x.Length==2 && d.Cards.ContainsKey(x[0]) && d.Cards[x[0]]==x[1])
-            && deck_list.Select(x=>x[0]).Distinct().Count()==d.Cards.Count;
+    public string archetype_name {get;set;}
+    public int Size { get { return deck_list.Sum(x=>x[1]); } }
+    public int Shared(Deck d) {
+        if(d==null || d.Class!=player_class || deck_list==null) return 0;
+        var seen=new HashSet<int>();
+        int total=0;
+        foreach(var pair in deck_list) {
+            if(pair==null || pair.Length!=2 || pair[1]<=0 || pair[1]>100 || !seen.Add(pair[0])) return 0;
+            int n;
+            if(d.Cards.TryGetValue(pair[0],out n)) total+=Math.Min(n,pair[1]);
+        }
+        return total;
     }
-    public static Entry Find(IEnumerable<Entry> pool,Deck d) {
-        return pool.Where(x=>x.slices_with_data>0 && x.Matches(d))
-          .OrderBy(x=>x.rank=="bronze_gold"?1:0).ThenByDescending(x=>x.total_games).FirstOrDefault();
+    public bool Matches(Deck d) {
+        int common=Shared(d);
+        return common>0 && common==d.Size && common==Size;
+    }
+    public string MatchLabel(Deck d) {
+        if(Matches(d)) return "完全匹配 "+d.Size+"/"+d.Size;
+        int common=Shared(d), length=Math.Max(d.Size,Size);
+        return (common*2<length?"低相似度 ":"相似牌表 ")+common+"/"+length;
+    }
+    public static Entry Find(IEnumerable<Entry> pool,Deck d,string format=null) {
+        // Count copies, so replacing one of two copies costs one match. Penalise extra cards on either side.
+        if(d==null || d.Size==0) return null;
+        return pool.Where(x=>x!=null && x.slices_with_data>0 && (format==null || x.format==format))
+            .Select(x=>new {entry=x,shared=x.Shared(d)}).Where(x=>x.shared>0)
+            .OrderByDescending(x=>(double)x.shared/Math.Max(d.Size,x.entry.Size))
+            .ThenByDescending(x=>x.shared).ThenBy(x=>x.entry.rank=="bronze_gold"?1:0)
+            .ThenByDescending(x=>x.entry.total_games).ThenBy(x=>x.entry.deck_id,StringComparer.Ordinal)
+            .Select(x=>x.entry).FirstOrDefault();
+    }
+    public Row StatFor(Stats stats,string id,int dbf) {
+        // A response can contain archetype-wide rows. Do not borrow a recommendation for a substituted card.
+        if(stats==null || stats.deck_id!=deck_id || !deck_list.Any(c=>c[0]==dbf)) return null;
+        return stats.rows.FirstOrDefault(r=>r.card_id==id && r.dbf_id==dbf);
     }
 }
 internal class Row {
