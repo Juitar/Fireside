@@ -1,16 +1,16 @@
 # Fireside · 炉石独立记牌器
 
-[下载 Windows 版](https://github.com/Juitar/Fireside/releases/latest/download/Fireside.zip) · [版本说明与校验值](https://github.com/Juitar/Fireside/releases) · [反馈问题](https://github.com/Juitar/Fireside/issues)
+[直接下载 Fireside.exe](https://github.com/Juitar/Fireside/releases/latest/download/Fireside.exe) · [下载含使用说明的 ZIP](https://github.com/Juitar/Fireside/releases/latest/download/Fireside.zip) · [版本说明与校验值](https://github.com/Juitar/Fireside/releases) · [反馈问题](https://github.com/Juitar/Fireside/issues)
 
 Fireside 是一个开源的中文《炉石传说》记牌器。选牌排队后，它会识别当前套牌，按对手职业在每张起手牌旁显示留牌率、起手胜率和建议。对局结束后，可以回看公开出牌、筛选个人战绩，并复制最接近的参考套牌代码。
 
-支持 **64 位 Windows 和 .NET Framework 4.8**。解压即可运行，无需 HDT、Firestone 或 Overwolf。离线可记牌、查看本地战绩和使用本地留牌规则。新统计和缺失的卡图需要网络。
+支持 **64 位 Windows 和 .NET Framework 4.8**。单文件下载后即可运行，无需 HDT、Firestone 或 Overwolf。离线可记牌、查看本地战绩和使用本地留牌规则。新统计和缺失的卡图需要网络。
 
 ![Fireside 主窗口，测试套牌与示例统计](docs/fireside.png)
 
 ## 开始使用
 
-1. 从 [Releases](https://github.com/Juitar/Fireside/releases/latest) 下载 `Fireside.zip`，解压后运行 `Fireside.exe`。程序会从保存的位置、炉石进程、注册表和常见安装目录寻找游戏。如果没找到，点「设置 → 常规与数据 → 定位炉石」选择 `Hearthstone.exe`。
+1. 从 [Releases](https://github.com/Juitar/Fireside/releases/latest) 下载 `Fireside.exe` 并双击运行。也可以下载 `Fireside.zip`，解压后运行其中的同一程序。程序会从保存的位置、炉石进程、注册表和常见安装目录寻找游戏。如果没找到，点「设置 → 常规与数据 → 定位炉石」选择 `Hearthstone.exe`。
 2. 程序检查 `%LOCALAPPDATA%\Blizzard\Hearthstone\log.config` 的 `Power` 和 `Decks` 日志设置。需要时会先备份原文件为同目录的 `log.config.mulligan.bak`，再启用这两项文件日志。原设置已经符合要求时不写文件。如果首次启用时炉石已经运行，需要重启一次炉石。若记牌器改回了设置，可点「刷新数据」检查并重新启用。
 3. 在游戏里选牌并开始对战。排队时程序会读取套牌代码、匹配参考牌表并加载统计。仅在选牌界面浏览时，炉石可能还没有写入本局套牌。下一局换套牌无需在助手中操作。
 4. 换牌时按实际对手职业查询，按手牌顺序显示三张或四张提示，排除幸运币。提交换牌后起手提示自动关闭，进入第一回合后显示记牌面板。切出炉石时自动隐藏，返回游戏时恢复。推荐窗口化或无边框模式。助手可以最小化。
@@ -150,7 +150,7 @@ Windows 64 位，使用 .NET Framework 4.8 系列自带的 C# 编译器和 WPF�
 
 ## 打包与反馈
 
-先执行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1`，再执行 `pwsh -File .\tools\package.ps1` 生成 `Fireside.zip` 和 SHA-256 校验文件。发布工作流在推送匹配程序版本的 `v主版本.次版本.修订号` 标签后运行。GitHub 会同时提供对应的源码包。
+先执行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1`，再执行 `pwsh -File .\tools\package.ps1` 生成 `Fireside.zip` 以及 EXE 和 ZIP 各自的 SHA-256 校验文件。发布工作流在推送匹配程序版本的 `v主版本.次版本.修订号` 标签后运行。GitHub 会同时提供对应的源码包。
 
 提交问题时请附程序版本、游戏模式和复现步骤。截图请遮住玩家昵称和战网 ID。请勿公开上传完整日志、个人战绩或整个本地数据目录。
 

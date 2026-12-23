@@ -356,7 +356,7 @@
       <Border Grid.Column="2" Background="{DynamicResource PanelInk}" BorderBrush="{DynamicResource Brass}" BorderThickness="2" CornerRadius="10" Padding="24,18">
         <DockPanel>
           <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-            <TextBlock DockPanel.Dock="Right" Text="Fireside   ·   v1.0.0" FontFamily="Georgia" FontSize="13" Foreground="{DynamicResource Muted}"/>
+            <TextBlock DockPanel.Dock="Right" x:Name="AppVersion" Text="Fireside" FontFamily="Georgia" FontSize="13" Foreground="{DynamicResource Muted}"/>
             <TextBlock x:Name="SaveState" Style="{StaticResource Note}" Text="更改即时生效，自动保存在本机。"/>
           </DockPanel>
           <ScrollViewer x:Name="PreferencesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,1,5,1">

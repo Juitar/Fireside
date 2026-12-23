@@ -17,6 +17,9 @@ try {
     $archive.Dispose()
     $stream.Dispose()
 }
-$hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-[IO.File]::WriteAllText((Join-Path $PWD 'Fireside.zip.sha256'),"$hash  Fireside.zip"+[Environment]::NewLine,[Text.Encoding]::ASCII)
-Write-Output "Fireside.zip  SHA256 $hash"
+foreach ($path in @($zip, (Join-Path $PWD 'dist/Fireside.exe'))) {
+    $name = [IO.Path]::GetFileName($path)
+    $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText((Join-Path $PWD "$name.sha256"),"$hash  $name"+[Environment]::NewLine,[Text.Encoding]::ASCII)
+    Write-Output "$name  SHA256 $hash"
+}

@@ -25,9 +25,9 @@ jobs:
           $version = (Get-Item dist/Fireside.exe).VersionInfo.FileVersion
           if ($version -ne "$($env:GITHUB_REF_NAME.Substring(1)).0") { throw 'Tag and executable version differ' }
           ./tools/package.ps1
-      - name: Publish Windows ZIP and checksum
+      - name: Publish Windows EXE, ZIP and checksums
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$env:GITHUB_REF_NAME" Fireside.zip Fireside.zip.sha256 --verify-tag --title "Fireside $env:GITHUB_REF_NAME" --notes-file RELEASE.md
+          gh release create "$env:GITHUB_REF_NAME" dist/Fireside.exe Fireside.exe.sha256 Fireside.zip Fireside.zip.sha256 --verify-tag --title "Fireside $env:GITHUB_REF_NAME" --notes-file RELEASE.md

@@ -143,6 +143,7 @@ internal partial class Controller {
         Text("GameFolder",native==null?"正在使用 HDT 模式":native.LogDir==null?"等待定位炉石安装目录":Path.GetDirectoryName(native.LogDir));
     }
     void SetupPreferences(string home) {
+        Text("AppVersion","Fireside   ·   v"+typeof(Controller).Assembly.GetName().Version.ToString(3));
         configuring=true;
         prefFile=Path.Combine(home,"preferences.json");backgroundFile=Path.Combine(home,"wallpaper.img");
         defaultPalette=resources.Select(k=>(Brush)Window.Resources[k]).ToArray();
