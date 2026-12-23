@@ -35,6 +35,15 @@ internal static class TailChecks {
         Append(file,"GameState.SendChoices() - id=1 ChoiceType=MULLIGAN\r\n");
         watcher.Poll(root);
         if(watcher.Game.Current!=null) throw new Exception("Log tail did not close");
+        Append(file,p+"TAG_CHANGE Entity=GameEntity tag=STEP value=MAIN_READY\n");
+        Append(file,new string(' ',600000)+"\n"+new string(' ',600000)+"\n");
+        var resumed=new LogTail();
+        resumed.Poll(root); resumed.Poll(root);
+        if(!resumed.CaughtUp || resumed.Game.Match==null || !resumed.Game.Match.Playing ||
+           resumed.Game.Match.Opening==null || resumed.Game.Current!=null) throw new Exception("Lost active game on restart");
+        Append(file,p+"TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE\n");
+        var finished=new LogTail(); finished.Poll(root);
+        if(finished.Game.Match!=null || !finished.CaughtUp) throw new Exception("Replayed finished game on restart");
         File.Delete(file); Directory.Delete(folder); Directory.Delete(root);
         Console.WriteLine("PASS incremental Power.log");
     }

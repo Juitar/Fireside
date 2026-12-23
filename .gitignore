@@ -6,3 +6,11 @@ bin/
 obj/
 *.user
 *.suo
+*.zip.sha256
+*.log
+wallpaper.img
+matches.json
+preferences.json
+collection.tsv
+layout.txt
+game-path.txt

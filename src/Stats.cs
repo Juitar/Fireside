@@ -43,17 +43,27 @@ internal class Entry {
         int common=Shared(d), length=Math.Max(d.Size,Size);
         return (common*2<length?"低相似度 ":"相似牌表 ")+common+"/"+length;
     }
-    public static Entry Find(IEnumerable<Entry> pool,Deck d,string format=null) {
-        // Count copies, so replacing one of two copies costs one match. Penalise extra cards on either side.
-        if(d==null || d.Size==0) return null;
-        return pool.Where(x=>x!=null && x.slices_with_data>0 && (format==null || x.format==format))
-            .Select(x=>new {entry=x,shared=x.Shared(d)}).Where(x=>x.shared>0)
+    static IEnumerable<Entry> ValidPool(IEnumerable<Entry> pool,Deck d,string format) {
+        return pool.Where(x=>x!=null && x.slices_with_data>0 && x.deck_list!=null &&
+            x.player_class==d.Class && (format==null || x.format==format));
+    }
+    public static Entry[] FindCandidates(IEnumerable<Entry> pool,Deck d,string format=null,int limit=8) {
+        if(d==null || d.Size==0) return new Entry[0];
+        return ValidPool(pool,d,format)
+            .Select(x=>new {entry=x,shared=x.Shared(d)})
+            .Where(x=>x.shared>0)
+            .GroupBy(x=>x.entry.deck_id)
+            .Select(x=>x.OrderByDescending(y=>y.shared).ThenBy(y=>y.entry.rank=="bronze_gold"?1:0).ThenByDescending(y=>y.entry.total_games).First())
             .OrderByDescending(x=>(double)x.shared/Math.Max(d.Size,x.entry.Size))
             .ThenByDescending(x=>x.shared).ThenBy(x=>x.entry.rank=="bronze_gold"?1:0)
             .ThenByDescending(x=>x.entry.total_games).ThenBy(x=>x.entry.deck_id,StringComparer.Ordinal)
-            .Select(x=>x.entry).FirstOrDefault();
+            .Take(limit).Select(x=>x.entry).ToArray();
+    }
+    public static Entry Find(IEnumerable<Entry> pool,Deck d,string format=null) {
+        return FindCandidates(pool,d,format,1).FirstOrDefault();
     }
     public Row StatFor(Stats stats,string id,int dbf) {
+
         // A response can contain archetype-wide rows. Do not borrow a recommendation for a substituted card.
         if(stats==null || stats.deck_id!=deck_id || !deck_list.Any(c=>c[0]==dbf)) return null;
         return stats.rows.FirstOrDefault(r=>r.card_id==id && r.dbf_id==dbf);
@@ -120,7 +130,7 @@ internal class Repository {
     }
     static string Download(string url) {
         var req=(HttpWebRequest)WebRequest.Create(url);
-        req.Timeout=6500; req.ReadWriteTimeout=6500; req.UserAgent="HDT-MulliganCompanion/1.0";
+        req.Timeout=6500; req.ReadWriteTimeout=6500; req.UserAgent="Fireside/1.0";
         req.AutomaticDecompression=DecompressionMethods.GZip | DecompressionMethods.Deflate;
         using(var response=req.GetResponse())
         using(var s=new StreamReader(response.GetResponseStream(),Encoding.UTF8)) {

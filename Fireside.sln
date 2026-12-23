@@ -2,7 +2,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Mulligan", "Mulligan.csproj", "{CDF4389C-AFC0-4CE1-BE33-B1C74948129F}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Fireside", "Fireside.csproj", "{CDF4389C-AFC0-4CE1-BE33-B1C74948129F}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Checks", "tests\Checks.csproj", "{312903B5-185C-42B7-94AB-4518ED25E955}"
 EndProject

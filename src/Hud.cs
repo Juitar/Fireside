@@ -55,15 +55,28 @@ internal static class Hud {
         Put(plate,Text(value,61,33,17.5,ink,true),left+2,19);
     }
     static void StatsPlate(Canvas plate,DisplayRow row) {
+        if(row.Local) {
+            var local=Box(212,53,B("#F0101929"),6);
+            local.BorderBrush=B(row.Accent); local.BorderThickness=new Thickness(1);
+            Put(plate,local,0,0);
+            Put(plate,Text(row.Copy?"复制牌  ·  本地规则":"本地规则  ·  无可靠统计",204,20,12,B("#CCD5E4")),4,3);
+            Put(plate,Text(row.Tip,204,27,18,B(row.Accent)),4,22);
+            return;
+        }
         Metric(plate,0,"起手胜率",row.Win,Impact(row.Impact));
         Metric(plate,147,"留牌率",row.Keep,Brushes.White);
         var rank=Box(66,53,RankBrush(row),4);
         rank.BorderBrush=B("#50000000"); rank.BorderThickness=new Thickness(1);
         Put(plate,rank,73,0);
-        Put(plate,Text("起手排名",64,18,10,Brushes.White),74,2);
+        Put(plate,Text(row.Supplement?"同职业参考":"起手排名",64,18,10,Brushes.White),74,2);
         Put(plate,Text(row.Rank>0?"#"+row.Rank:"?",62,32,25,Brushes.White,true),75,18);
     }
     static void Gauge(Canvas plate,DisplayRow row,double y) {
+        if(row.Local) {
+            var hint=Box(212,20,B("#F0101929"),4);
+            hint.Child=Text((row.Copy?"复制牌 · ":"")+"本地规则  ·  "+row.Tip,208,19,12,B(row.Accent));
+            Put(plate,hint,0,y); return;
+        }
         bool valid=row.Tip=="建议留" || row.Tip=="建议换" || row.Tip=="看搭配";
         var spectrum=new LinearGradientBrush { StartPoint=new Point(0,.5),EndPoint=new Point(1,.5) };
         spectrum.GradientStops.Add(new GradientStop(C("#B71414"),0));
@@ -87,7 +100,12 @@ internal static class Hud {
     public static Canvas Card(DisplayRow row,HudStyle style) {
         var plate=new Canvas { Width=212, Height=style==HudStyle.Combined?82:style==HudStyle.Classic?53:22, Effect=Shadow() };
         if(style!=HudStyle.Gauge) StatsPlate(plate,row);
-        if(style!=HudStyle.Classic) Gauge(plate,row,style==HudStyle.Gauge?0:62);
+        if(style!=HudStyle.Classic && !(row.Local && style==HudStyle.Combined)) Gauge(plate,row,style==HudStyle.Gauge?0:62);
+        if(row.Local && style==HudStyle.Combined) {
+            var name=Box(212,22,B("#ED172438"),4);
+            name.Child=Text(row.Card,204,21,13,Brushes.White);
+            Put(plate,name,0,60);
+        }
         return plate;
     }
     public static Border Caption(string text) {
@@ -101,11 +119,7 @@ internal static class Hud {
             VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(8,0,9,1), TextTrimming=TextTrimming.CharacterEllipsis });
         return new Border { Background=B(Black), BorderBrush=B(Blue), BorderThickness=new Thickness(1), CornerRadius=new CornerRadius(5), Child=grid, MaxWidth=490 };
     }
-    public static string CachedFile(string id) {
-        if(id==null || !Regex.IsMatch(id,@"^[A-Za-z0-9_]+$")) return null;
-        string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"HearthstoneDeckTracker","Images","CardImages",id+".png");
-        return File.Exists(file)?file:null;
-    }
+    public static string CachedFile(string id) { return CardArt.Cached(id,true); }
     public static FrameworkElement PreviewCard(DisplayRow row) {
         string path=CachedFile(row.Id);
         if(path!=null) {
@@ -122,7 +136,11 @@ internal static class Hud {
         }
         var label=Box(212,44,B("#EE141617"),5);
         label.Child=Text(row.Card,202,42,16,Brushes.White);
-        return new Border { Width=212,Height=75,Padding=new Thickness(0,31,0,0),Child=label };
+        var preview=new Grid {Width=248,Height=373};
+        label.VerticalAlignment=VerticalAlignment.Center; preview.Children.Add(label);
+        var imageFallback=new Image {Stretch=Stretch.Uniform};
+        preview.Children.Add(imageFallback); CardArt.Fill(imageFallback,row.Id,true,label);
+        return preview;
     }
 }
 }

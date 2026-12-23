@@ -36,13 +36,28 @@ internal static class Screen {
 }
 internal class DisplayRow {
     public string Card {get;set;}
+    internal Tracker Tracker;
+    public int DeckCopies;
+    public FrameworkElement CardBar {
+        get {
+            return Tracker==null?null:MatchHud.CardBar(Tracker,Id,Card,DeckCopies>0?DeckCopies.ToString():"",
+                "#FFDA89",0,null,Copy?"复制":null);
+        }
+    }
+    public FrameworkElement CardDetail { get { return Tracker==null?null:CardArt.Detail(Tracker,Id); } }
+    public string Order {get;set;}
+    public double Rate {get {return Kept.GetValueOrDefault();}}
     public string Id;
+    public bool Local,Supplement,Copy;
+    public string Source { get;set; }
+    public string AdviceLabel { get { return Local?"本地 · "+Tip:Supplement?Tip+" · 参考":Tip; } }
     public int Rank,Total;
     public double? Impact,Kept;
     public string Keep {get;set;}
     public string Win {get;set;}
     public string Tip {get;set;}
     public string Accent {get;set;}
+    public string LedgerInk { get { return Tip=="建议留"?"#135C42":Tip=="建议换"?"#953624":Tip=="看搭配"?"#825015":"#73543A"; } }
     public DisplayRow(string name,Row row,Stats stats,Deck deck=null) {
         Card=name;
         if(row!=null && stats!=null) {

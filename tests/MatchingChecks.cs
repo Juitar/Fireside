@@ -29,15 +29,19 @@ internal static class MatchingChecks {
         Check(Entry.Find(new[]{different},d)==null,"no overlap");
         var expanded=Candidate(0,1000); expanded.deck_list=expanded.deck_list.Concat(new[]{new[]{55,10}}).ToArray();
         Check(Entry.Find(new[]{expanded,near},d)==near,"deck size penalty");
+        var generic=Candidate(0,4000); generic.deck_id="generic"; generic.deck_list=new[]{new[]{999,1}};
+        Check(Entry.FindCandidates(new[]{generic},d,"standard").Length==0,"skip unrelated same-class lists");
+        var dupA=Candidate(0,100); dupA.deck_id="same"; var dupB=Candidate(0,900); dupB.deck_id="same"; dupB.rank="bronze_gold";
+        Check(Entry.FindCandidates(new[]{dupA,dupB},d,"standard").Single()==dupA,"candidate deck id dedupe");
         var stats=new Stats {deck_id=near.deck_id,rows=new[]{new Row{card_id="X",dbf_id=1},new Row{card_id="Y",dbf_id=99}}};
         Check(near.StatFor(stats,"X",1)!=null && near.StatFor(stats,"Y",99)==null,"substituted card");
         var now=new TimeSpan(0,0,5);
         const string selection="23:59:55|Info|DeckManager.AutoSelectDeckById >> Trying to select deck for id=9876543210\n";
         const string start="00:00:04|Info|GameEventHandler.HandleGameStart >> --- Game start ---\n";
-        Check(Tracker.SelectionAt(new StringReader(selection+start),now)=="9876543210","midnight selection");
-        Check(Tracker.SelectionAt(new StringReader(selection+start),now.Add(TimeSpan.FromSeconds(50)))==null,"previous round not reused");
-        Check(Tracker.SelectionAt(new StringReader(selection+start),now.Add(TimeSpan.FromMinutes(10)))==null,"stale selection");
-        var tracker=new Tracker();
+        Check(HdtTracker.SelectionAt(new StringReader(selection+start),now)=="9876543210","midnight selection");
+        Check(HdtTracker.SelectionAt(new StringReader(selection+start),now.Add(TimeSpan.FromSeconds(50)))==null,"previous round not reused");
+        Check(HdtTracker.SelectionAt(new StringReader(selection+start),now.Add(TimeSpan.FromMinutes(10)))==null,"stale selection");
+        var tracker=new HdtTracker();
         tracker.Dbf["A"]=1; tracker.Dbf["B"]=2; tracker.Dbf["C"]=3; tracker.Dbf["D"]=4;
         var xml=XElement.Parse("<Deck><DeckId>old</DeckId><HsId>11</HsId><Class>Rogue</Class><Cards><Card><Id>A</Id><Count>2</Count></Card><Card><Id>B</Id><Count>1</Count></Card><Card><Id>C</Id><Count>1</Count></Card></Cards></Deck>");
         var old=tracker.ParseDeck(xml);
@@ -46,11 +50,11 @@ internal static class MatchingChecks {
         var fresh=tracker.ParseDeck(xml);
         var local=new[]{old,fresh}; string reason;
         var hand=new Hand {Class="ROGUE",Ids=new[]{"A","A","B"}};
-        Check(Tracker.Identify(local,hand,"22","old",out reason)==fresh,"live ID overrides stale config");
-        Check(Tracker.Identify(local,hand,null,"old",out reason)==null,"ambiguous");
+        Check(HdtTracker.Identify(local,hand,"22","old",out reason)==fresh,"live ID overrides stale config");
+        Check(HdtTracker.Identify(local,hand,null,"old",out reason)==null,"ambiguous");
         hand.Ids=new[]{"A","B","D"};
-        Check(Tracker.Identify(local,hand,null,"old",out reason)==fresh,"unique hand");
-        Check(Tracker.Identify(local,hand,"11","old",out reason)==null,"conflicting id");
+        Check(HdtTracker.Identify(local,hand,null,"old",out reason)==fresh,"unique hand");
+        Check(HdtTracker.Identify(local,hand,"11","old",out reason)==null,"conflicting id");
         hand.Ids=new[]{"A","B","B"};
         Check(!fresh.Fits(hand),"duplicate count");
         hand.GameType="GT_UNDERGROUND_ARENA"; hand.Format="wild";
@@ -58,7 +62,7 @@ internal static class MatchingChecks {
         Console.WriteLine("PASS nearest deck, format, alternate cards, game identity and ambiguity");
     }
 
-    public static void History(Tracker tracker,Entry[] pool,bool fetch) {
+    public static void History(HdtTracker tracker,Entry[] pool,bool fetch) {
         var decks=XElement.Load(Path.Combine(tracker.Root,"PlayerDecks.xml")).Elements("Deck")
             .Select(tracker.ParseDeck).Where(x=>x!=null).ToArray();
         int exact=0,similar=0,ranked=0,byId=0,byCards=0,unknown=0,unsupported=0;
@@ -90,9 +94,9 @@ internal static class MatchingChecks {
                 Check(hand.StartTime.HasValue && hand.GameType!=null && hand.Format!=null,"power metadata");
                 if(!hand.Constructed) { unsupported++;continue; }
                 ranked++;
-                string hint=hdt.Select(text=>Tracker.SelectionAt(new StringReader(text),hand.StartTime.Value)).FirstOrDefault(x=>x!=null);
+                string hint=hdt.Select(text=>HdtTracker.SelectionAt(new StringReader(text),hand.StartTime.Value)).FirstOrDefault(x=>x!=null);
                 string reason;
-                var detected=Tracker.Identify(decks,hand,hint,"",out reason);
+                var detected=HdtTracker.Identify(decks,hand,hint,"",out reason);
                 if(detected==null) { unknown++; Console.WriteLine("Unresolved {0} {1}",hand.StartTime,reason);continue; }
                 if(hint!=null) byId++; else byCards++;
                 Check(detected.Fits(hand) && (hint==null || hint==detected.HsId),"wrong deck id");
@@ -132,7 +136,7 @@ internal static class MatchingChecks {
         var power=Path.Combine(path,"Power.log");
         File.WriteAllText(power,"");
         var app=new System.Windows.Application();
-        var ctrl=new Controller(root,root);
+        var ctrl=new Controller(root,new HdtTracker(root));
         var w=ctrl.Window;
         w.WindowStartupLocation=System.Windows.WindowStartupLocation.Manual;w.Left=-25000;w.Top=-25000;
         w.ShowInTaskbar=false; w.ShowActivated=false;
@@ -147,7 +151,7 @@ internal static class MatchingChecks {
                 Console.WriteLine("Switch timeout: {0} {1} {2} {3}",stage,title,detail,heading);
                 timer.Stop(); w.Close(); return;
             }
-            if(stage==0 && title.StartsWith("旧套牌") && rows.Items.Count==15) {
+            if(stage==0 && title.StartsWith("旧套牌") && rows.Items.Count==15 && rows.Items.Cast<DisplayRow>().First().Kept.HasValue) {
                 Check(rows.Items.Cast<DisplayRow>().All(x=>x.Tip=="建议留"),"initial suggestions");
                 const string p="D 12:00:00.0000000 GameState.DebugPrintPower() - ";
                 const string c="D 12:00:00.0000000 GameState.DebugPrintEntityChoices() - ";

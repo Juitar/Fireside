@@ -37,7 +37,7 @@ internal static class VisualChecks {
     }
     internal static void Smoke() {
         var app=new Application();
-        var ctrl=new Controller(Path.GetFullPath(".work"));
+        var ctrl=new Controller(Path.GetFullPath(".work"),new HdtTracker());
         var w=ctrl.Window;
         w.WindowStartupLocation=WindowStartupLocation.Manual; w.Left=-25000; w.Top=-25000;
         w.ShowInTaskbar=false; w.ShowActivated=false;
@@ -57,11 +57,7 @@ internal static class VisualChecks {
             }
             if(!label.StartsWith("对牧师")) return;
             var root=(Grid)w.Content;
-            root.Background=w.Background;
-            int width=(int)root.ActualWidth+52, height=(int)root.ActualHeight+38;
-            var picture=new System.Windows.Shapes.Rectangle { Width=width, Height=height, Fill=new VisualBrush(root){ Stretch=Stretch.Fill } };
-            var bg=new Border { Background=w.Background, Padding=new Thickness(26,22,26,16), Child=picture };
-            picture.Width=width-52; picture.Height=height-38; Save(bg,width,height,".work/panel.png");
+            Save(root,(int)root.ActualWidth,(int)root.ActualHeight,".work/panel.png");
             var preview=new Overlay();
             int style=0,checks=0; pass=true;
             foreach(HudStyle mode in Enum.GetValues(typeof(HudStyle))) {

@@ -42,10 +42,22 @@ class Checks {
     [STAThread] static void Main(string[] args) {
         Console.OutputEncoding=Encoding.UTF8;
         ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
-        Synthetic(); TailChecks.Run(); MatchingChecks.Run();
+        Synthetic(); TailChecks.Run(); MatchingChecks.Run(); GameChecks.Run(); MatchChecks.Run(); HistoryChecks.Run();
+        if(args.Contains("--native")) {
+            try { GameChecks.Switch(); }
+            catch(Exception ex) {
+                for(var e=ex;e!=null;e=e.InnerException) {
+                    Console.Error.WriteLine(e.GetType().Name);
+                    try {Console.Error.WriteLine(e.Message);} catch(Exception) {}
+                    Console.Error.WriteLine(e.StackTrace);
+                }
+                Environment.ExitCode=1;
+            }
+            return;
+        }
         if(args.Length==0) return;
         if(args.Contains("--switch")) { MatchingChecks.SwitchDeck(); return; }
-        var t=new Tracker(); t.LoadCards(); var deck=t.Current();
+        var t=new HdtTracker(); t.LoadCards(); var deck=t.Current();
         Console.WriteLine("HDT {0} cards, {1} / {2}",t.Dbf.Count,deck.Name,deck.Size);
         var repo=new Repository(".work/cache");
         bool online=args.Contains("--online");

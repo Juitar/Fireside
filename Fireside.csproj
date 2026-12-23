@@ -1,0 +1,43 @@
+<Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" />
+  <Import Project="Fireside.props" />
+  <PropertyGroup>
+    <ProjectGuid>{CDF4389C-AFC0-4CE1-BE33-B1C74948129F}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Mulligan</RootNamespace>
+    <AssemblyName>Fireside</AssemblyName>
+    <ApplicationIcon>src\Fireside.ico</ApplicationIcon>
+    <StartupObject>Mulligan.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src\AssemblyInfo.cs" />
+    <Compile Include="src\Program.cs" />
+    <Compile Include="src\Dashboard.cs" />
+    <Compile Include="src\Preferences.cs" />
+    <Compile Include="src\DeckShelf.cs" />
+    <EmbeddedResource Include="src\Table.png"><LogicalName>Table.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="src\Tavern.png"><LogicalName>Tavern.png</LogicalName></EmbeddedResource>
+    <Compile Include="src\Tracker.cs" />
+    <Compile Include="src\History.cs" />
+    <Compile Include="src\HistoryPage.cs" />
+    <EmbeddedResource Include="src\Fireside.ico"><LogicalName>Fireside.ico</LogicalName></EmbeddedResource>
+    <Compile Include="src\MatchState.cs" />
+    <Compile Include="src\MatchHud.cs" />
+    <Compile Include="src\ManaCrystal.cs" />
+    <Compile Include="src\CardArt.cs" />
+    <Compile Include="src\GameTracker.cs" />
+    <Compile Include="src\GameSetup.cs" />
+    <EmbeddedResource Include="src\Cards.tsv.gz"><LogicalName>Cards.tsv.gz</LogicalName></EmbeddedResource>
+    <Compile Include="src\Stats.cs" />
+    <Compile Include="src\Overlay.cs" />
+    <Compile Include="src\Hud.cs" />
+    <EmbeddedResource Include="src\Main.xaml">
+      <LogicalName>Main.xaml</LogicalName>
+    </EmbeddedResource>
+    <None Include="README.md" />
+    <None Include="LICENSE" />
+    <None Include="build.ps1" />
+    <None Include="Fireside.props" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

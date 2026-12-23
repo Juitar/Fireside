@@ -1,0 +1,9 @@
+# 待机插画
+
+使用内置 imagegen 生成。WPF 以程序集资源方式加载 `src/Tavern.png`。
+
+`src/Table.png` 是为 Fireside 生成的独立木质桌面背景，带黄铜边框和蓝色宝石角饰。背景与横幅分开嵌入程序，标题、卡条、套牌选择和战绩都由 WPF 控件实时排版。
+
+## 横幅生成提示
+
+Create a polished original digital painting for a very wide 3:1 landscape banner in a premium fantasy deck tracker. Full bleed artwork ONLY. The entire LEFT 45% must be very dark, subtly textured midnight indigo with hints of shadowy wood in a dim tavern, quiet negative space for later UI copy. Concentrate all the action on the RIGHT HALF. At x=73% y=50% a beautiful fan of EXACTLY THREE ornate thick trading-card backs, each tall rounded rectangle, levitating in a loose overlapping fan over a dark wooden tavern game table. Center card is a little higher and tilted clockwise, left card tilted left, right card angled further clockwise. All three matching designs and backs facing viewer. Gorgeous deep royal blue enamel and inky turquoise leather backs, large central round luminous cyan faceted crystal framed by a sculpted four-point golden compass star, ornate beveled brass gold borders and chunky decorative angular gold corner plates. Make the cards bold, tangible and legible even when small. Intense glints on the gilded edges, a very elegant swirling trail of aqua magic and tiny bright floating gold sparks gently curling around them. Warm, soft, out of focus amber candle light, a worn book and distant wooden beams only at the far right edge in contrast to the cool turquoise glow. High quality stylized hand-painted epic fantasy collectible card game key art, confident painterly brushwork, cinematic contrast. Wide hero shot with generous breathing room above and below the fan so even if cropped vertically the three cards all fit. No UI, absolutely no lettering, no readable text, no logos, numbers, people or hands, no borders around image.
