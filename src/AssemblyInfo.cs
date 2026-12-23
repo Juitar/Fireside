@@ -1,4 +1,5 @@
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
 [assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Fireside")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Juitar")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Checks")]

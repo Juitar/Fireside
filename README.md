@@ -156,4 +156,6 @@ Windows 64 位，使用 .NET Framework 4.8 系列自带的 C# 编译器和 WPF�
 
 ## 开源与资源
 
-Fireside 的程序源码以 [MIT 许可证](LICENSE) 提供。卡牌名称、编号和费用取自 HearthstoneJSON，炉石传说及相关游戏内容归原权利人所有。第三方卡牌数据、商标、统计服务与本机可选卡图不在本项目的 MIT 授权范围内。待机插画的生成说明在 `tools/Tavern.md`。本项目与暴雪、HSReplay、HDT 和 Firestone 均无隶属关系。
+© 2026 [Juitar](https://github.com/Juitar) · [MIT 许可证](LICENSE)
+
+卡牌名称、编号和费用取自 HearthstoneJSON，炉石传说及相关游戏内容归原权利人所有。第三方卡牌数据、商标、统计服务与本机可选卡图不在本项目的 MIT 授权范围内。待机插画的生成说明在 `tools/Tavern.md`。本项目与暴雪、HSReplay、HDT 和 Firestone 均无隶属关系。
